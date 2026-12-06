@@ -115,12 +115,19 @@ impl DependencyCacheBase {
         return None;
     }
 
-    pub fn create_key(&mut self, py: Python<'_>, method_name: &str, kwargs: &Option<Py<PyDict>>) -> PyResult<CacheKey> {
-        let empty_args = PyTuple::empty(py);
+    pub fn create_key(&mut self, py: Python<'_>, method_name: &str, args: &Option<Py<PyTuple>>, kwargs: &Option<Py<PyDict>>) -> PyResult<CacheKey> {
+        let bound_args = match args {
+            Some(a) => a.bind(py).clone(),
+            None    => PyTuple::empty(py),
+        };
         let kwargs_bound = kwargs.as_ref().map(|k| k.bind(py));
-        let (hash, sig) = normalise_function_signature_and_hash(py, method_name, None, &empty_args, kwargs_bound)?;
+        let (hash, sig) = normalise_function_signature_and_hash(py, method_name, None, &bound_args, kwargs_bound)?;
         let key = self.metadata_hash_manager.create_cache_key(py, hash, sig.unbind());
         return key;
+    }
+
+    pub fn create_key_with_hash(&mut self, py: Python<'_>, hash: isize, sig: Py<PyTuple>) -> PyResult<CacheKey> {
+        return self.metadata_hash_manager.create_cache_key(py, hash, sig);
     }
 
     pub fn get_key(&mut self, py: Python<'_>, method_name: &str, kwargs: &Option<Py<PyDict>>) -> PyResult<CacheKey> {
@@ -548,7 +555,7 @@ impl DependencyCacheBase {
             let _ = slf.call_method(name, (), None)?;
 
             let mut base = slf.borrow_mut();
-            let key = base.create_key(py, name, &None)?;
+            let key = base.create_key(py, name, &None, &None)?;
             set_cache_value(base.cache.as_mut(), key, loaded_value.unbind());
             Ok(())
         };

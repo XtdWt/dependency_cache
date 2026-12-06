@@ -50,30 +50,14 @@ impl DependencyCacheDecorator {
                 slf.clone().into_any().unbind()
             } else {
                 let func = this.func.bind(py);
-                let is_simple_static_dependencies = function_only_takes_self(py, func)
-                    && obj.cast::<DependencyCacheBase>().is_ok();
+                let is_simple_static_dependencies = function_only_takes_self(py, func) && obj.cast::<DependencyCacheBase>().is_ok();
 
                 let remaining: Vec<(isize, Py<PyTuple>)> = if is_simple_static_dependencies {
                     let base = obj.cast::<DependencyCacheBase>().unwrap();
-                    let args = PyTuple::empty(py);
-                    let (hash, metadata) = normalise_function_signature_and_hash(
-                        py,
-                        &this.method_name,
-                        None,
-                        &args,
-                        None,
-                    )?;
-                    let key = base
-                        .try_borrow_mut()?
-                        .metadata_hash_manager
-                        .create_cache_key(py, hash, metadata.unbind())?;
-
+                    let key = base.try_borrow_mut()?.create_key(py, &this.method_name, &None, &None)?;
                     let mut dependency_keys = Vec::with_capacity(this.dependencies.len());
                     for (dep_hash, dep_metadata) in &this.dependencies {
-                        let dep_key = base
-                            .borrow_mut()
-                            .metadata_hash_manager
-                            .create_cache_key(py, *dep_hash, dep_metadata.clone_ref(py))?;
+                        let dep_key = base.borrow_mut().create_key_with_hash(py, *dep_hash, dep_metadata.clone_ref(py))?;
                         dependency_keys.push(dep_key);
                     }
                     base.borrow_mut()
@@ -95,8 +79,7 @@ impl DependencyCacheDecorator {
                         track_runtime_dependencies: this.track_runtime_dependencies,
                         serialisable: this.serialisable,
                     },
-                )?
-                .into_any()
+                )?.into_any()
             }
         };
 
@@ -139,9 +122,7 @@ impl DependencyCacheDecorator {
         let mut dependency_keys = Vec::with_capacity(self.dependencies.len());
         if !self.dependencies.is_empty() {
             for (hash, metadata) in &self.dependencies {
-                let dependency_key = base.borrow_mut()
-                    .metadata_hash_manager
-                    .create_cache_key(py, *hash, metadata.clone_ref(py))?;
+                let dependency_key = base.borrow_mut().create_key_with_hash(py, *hash, metadata.clone_ref(py))?;
                 dependency_keys.push(dependency_key);
             }
         }
