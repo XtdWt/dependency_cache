@@ -15,7 +15,7 @@ use crate::metadata_hash_manager::{CacheKey, MetadataHashManager};
 
 pub struct CacheLayer {
     pub cache: Vec<Option<Py<PyAny>>>,
-    pub graph_snapshot: MethodDependencyGraph<CacheKey>,  //TODO: maybe less expensive way to handling graph snapshot...
+    pub graph_snapshot: MethodDependencyGraph,  //TODO: maybe less expensive way to handling graph snapshot...
 }
 
 
@@ -31,7 +31,7 @@ fn set_cache_value(cache: &mut Vec<Option<Py<PyAny>>>, key: usize, value: Py<PyA
 #[pyclass(subclass)]
 pub struct DependencyCacheBase {
     pub cache: Vec<Option<Py<PyAny>>>,
-    pub method_dependency_graph: MethodDependencyGraph<CacheKey>,
+    pub method_dependency_graph: MethodDependencyGraph,
     pub metadata_hash_manager: MetadataHashManager,
     pub call_stack: Vec<(CacheKey, bool)>,
     pub cache_stack: Vec<CacheLayer>,
@@ -115,12 +115,18 @@ impl DependencyCacheBase {
         return None;
     }
 
-    pub fn create_key(&mut self, py: Python<'_>, method_name: &str, kwargs: &Option<Py<PyDict>>) -> PyResult<CacheKey> {
-        let empty_args = PyTuple::empty(py);
+    pub fn create_key(&mut self, py: Python<'_>, method_name: &str, args: &Option<Py<PyTuple>>, kwargs: &Option<Py<PyDict>>) -> PyResult<CacheKey> {
+        let bound_args = match args {
+            Some(a) => a.bind(py).clone(),
+            None    => PyTuple::empty(py),
+        };
         let kwargs_bound = kwargs.as_ref().map(|k| k.bind(py));
-        let (hash, sig) = normalise_function_signature_and_hash(py, method_name, None, &empty_args, kwargs_bound)?;
-        let key = self.metadata_hash_manager.create_cache_key(py, hash, sig.unbind());
-        return key;
+        let (hash, sig) = normalise_function_signature_and_hash(py, method_name, None, &bound_args, kwargs_bound)?;
+        return self.create_key_with_hash(py, hash, sig.unbind());
+    }
+
+    pub fn create_key_with_hash(&mut self, py: Python<'_>, hash: isize, sig: Py<PyTuple>) -> PyResult<CacheKey> {
+        return self.metadata_hash_manager.create_cache_key(py, hash, sig);
     }
 
     pub fn get_key(&mut self, py: Python<'_>, method_name: &str, kwargs: &Option<Py<PyDict>>) -> PyResult<CacheKey> {
@@ -249,6 +255,35 @@ impl DependencyCacheBase {
             call_stack: Vec::new(),
             cache_stack: Vec::new(),
         };
+    }
+
+    #[pyo3(signature = (*_args, **_kwargs))]
+    fn __init__(
+        slf: &Bound<'_, Self>,
+        _args: &Bound<'_, PyTuple>,
+        _kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<()> {
+        let mut visited: HashSet<String> = HashSet::new();
+        let mut decorated: Vec<String> = Vec::new();
+
+        for klass in slf.get_type().mro().iter() {
+            let items = klass.getattr("__dict__")?.call_method0("items")?;
+            for item in items.try_iter()? {
+                let (name, value): (String, Bound<'_, PyAny>) = item?.extract()?;
+                if !visited.insert(name.clone()) {
+                    continue;
+                }
+                if value.is_instance_of::<DependencyCacheDecorator>() {
+                    decorated.push(name);
+                }
+            }
+        }
+
+        for name in decorated {
+            // get __get__
+            let _ = slf.getattr(name.as_str());
+        }
+        Ok(())
     }
 
     #[pyo3(signature = (method_name, strict=true, **kwargs))]
@@ -519,7 +554,7 @@ impl DependencyCacheBase {
             let _ = slf.call_method(name, (), None)?;
 
             let mut base = slf.borrow_mut();
-            let key = base.create_key(py, name, &None)?;
+            let key = base.create_key(py, name, &None, &None)?;
             set_cache_value(base.cache.as_mut(), key, loaded_value.unbind());
             Ok(())
         };

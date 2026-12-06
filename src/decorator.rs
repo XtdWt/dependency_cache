@@ -3,7 +3,7 @@ use pyo3::prelude::*;
 use pyo3::types::{PyDict, PyTuple};
 
 use crate::dependency_cache_base::DependencyCacheBase;
-use crate::py_introspection_utils::normalise_function_signature_and_hash;
+use crate::py_introspection_utils::{normalise_function_signature_and_hash, function_only_takes_self};
 
 #[pyclass]
 pub struct DependencyCacheDecorator {
@@ -14,6 +14,7 @@ pub struct DependencyCacheDecorator {
     pub track_runtime_dependencies: bool,
     pub serialisable: bool,
 }
+
 
 #[pymethods]
 impl DependencyCacheDecorator {
@@ -42,11 +43,51 @@ impl DependencyCacheDecorator {
             return Ok(slf.clone().into_any().unbind());
         }
 
+        let bound_decorator: Py<PyAny> = {
+            let this = slf.borrow();
+
+            if this.dependencies.is_empty() {
+                slf.clone().into_any().unbind()
+            } else {
+                let func = this.func.bind(py);
+                let is_simple_static_dependencies = function_only_takes_self(py, func) && obj.cast::<DependencyCacheBase>().is_ok();
+
+                let remaining: Vec<(isize, Py<PyTuple>)> = if is_simple_static_dependencies {
+                    let base = obj.cast::<DependencyCacheBase>().unwrap();
+                    let key = base.try_borrow_mut()?.create_key(py, &this.method_name, &None, &None)?;
+                    let mut dependency_keys = Vec::with_capacity(this.dependencies.len());
+                    for (dep_hash, dep_metadata) in &this.dependencies {
+                        let dep_key = base.borrow_mut().create_key_with_hash(py, *dep_hash, dep_metadata.clone_ref(py))?;
+                        dependency_keys.push(dep_key);
+                    }
+                    base.borrow_mut()
+                        .add_children_dependencies(key, dependency_keys);
+                    Vec::new()
+                } else {
+                    this.dependencies
+                        .iter()
+                        .map(|(h, p)| (*h, p.clone_ref(py)))
+                        .collect()
+                };
+                Py::new(
+                    py,
+                    DependencyCacheDecorator {
+                        func: this.func.clone_ref(py),
+                        use_cache: this.use_cache,
+                        dependencies: remaining,
+                        method_name: this.method_name.clone(),
+                        track_runtime_dependencies: this.track_runtime_dependencies,
+                        serialisable: this.serialisable,
+                    },
+                )?.into_any()
+            }
+        };
+
         let bound_method = py
             .import("types")?
             .getattr("MethodType")?
-            .call1((slf.clone(), obj))?;
-        return Ok(bound_method.unbind());
+            .call1((bound_decorator, obj))?;
+        Ok(bound_method.unbind())
     }
 
     #[pyo3(signature = (*args, **kwargs))]
@@ -81,9 +122,7 @@ impl DependencyCacheDecorator {
         let mut dependency_keys = Vec::with_capacity(self.dependencies.len());
         if !self.dependencies.is_empty() {
             for (hash, metadata) in &self.dependencies {
-                let dependency_key = base.borrow_mut()
-                    .metadata_hash_manager
-                    .create_cache_key(py, *hash, metadata.clone_ref(py))?;
+                let dependency_key = base.borrow_mut().create_key_with_hash(py, *hash, metadata.clone_ref(py))?;
                 dependency_keys.push(dependency_key);
             }
         }
