@@ -154,6 +154,10 @@ class AutoGraphBuildingObject(DependencyCacheBase):
     def C(self):
         return self.A() + self.B()
 
+    @dependency_cached(dependencies=["A"])
+    def D(self, a):
+        return self.A() + a
+
 
 def test_raises_typeerror():
     with pytest.raises(TypeError):

@@ -136,6 +136,10 @@ class AutoGraphBuildingObject(DependencyCacheBase):
     def C(self):
         return self.A() + self.B()
 
+    @automagically_dependency_cached()
+    def D(self, a):
+        return self.A() + a
+
 
 def test_raises_typeerror():
     c = IncorrectInheritance()
