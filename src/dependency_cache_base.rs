@@ -122,8 +122,7 @@ impl DependencyCacheBase {
         };
         let kwargs_bound = kwargs.as_ref().map(|k| k.bind(py));
         let (hash, sig) = normalise_function_signature_and_hash(py, method_name, None, &bound_args, kwargs_bound)?;
-        let key = self.metadata_hash_manager.create_cache_key(py, hash, sig.unbind());
-        return key;
+        return self.create_key_with_hash(py, hash, sig.unbind());
     }
 
     pub fn create_key_with_hash(&mut self, py: Python<'_>, hash: isize, sig: Py<PyTuple>) -> PyResult<CacheKey> {
