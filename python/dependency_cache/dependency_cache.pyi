@@ -1,10 +1,10 @@
-from typing import Any, final
-
 from _typeshed import SupportsGetItem
+from typing import Any, final
 from typing_extensions import disjoint_base
 
 @disjoint_base
 class DependencyCacheBase:
+    def __init__(self, /, *_args, **_kwargs) -> None: ...
     def __new__(cls, /, *_args, **_kwargs) -> DependencyCacheBase: ...
     @property
     def cached_values(self, /) -> dict: ...
