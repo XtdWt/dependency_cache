@@ -202,3 +202,34 @@ pub fn ast_inspect_method_dependencies(py: Python<'_>, python_func: &Py<PyAny>) 
     };
     return Ok(dependencies);
 }
+
+
+pub fn function_only_takes_self(py: Python<'_>, func: &Bound<'_, PyAny>) -> bool {
+    let Ok(inspect) = py.import("inspect") else {
+        return false;
+    };
+    let Ok(sig) = inspect.call_method1("signature", (func,)) else {
+        return false;
+    };
+    let Ok(params) = sig.getattr("parameters") else {
+        return false;
+    };
+    if params.len().ok() != Some(1) {
+        return false;
+    }
+
+    // Make sure the single parameter is actually named "self".
+    let Ok(items) = params.call_method0("items") else {
+        return false;
+    };
+    let Ok(first) = items
+        .call_method0("__iter__")
+        .and_then(|it| it.call_method0("__next__"))
+    else {
+        return false;
+    };
+    let Ok(name) = first.get_item(0) else {
+        return false;
+    };
+    matches!(name.extract::<String>().as_deref(), Ok("self"))
+}
