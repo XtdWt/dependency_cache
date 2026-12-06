@@ -88,7 +88,6 @@ class UseCacheObj(DependencyCacheBase):
 
     @dependency_cached(use_cache=False)
     def A(self):
-        print("calculating A!")
         return self.x
 
     @dependency_cached(dependencies=["A"])
@@ -102,7 +101,6 @@ class FunctionCallObj(DependencyCacheBase):
 
     @dependency_cached()
     def A(self, x):
-        print("calculating A!")
         return x + self.x
 
     @dependency_cached(dependencies=[("A", {"x": 0}), ("A", {"x": 1})])
@@ -135,6 +133,26 @@ class NonesObj(DependencyCacheBase):
     @dependency_cached()
     def A(self):
         return None
+
+
+class AutoGraphBuildingObject(DependencyCacheBase):
+    def __init__(self, x, y, build_graph):
+        if build_graph:
+            super().__init__()
+        self.x = x
+        self.y = y
+
+    @dependency_cached()
+    def A(self):
+        return self.x
+
+    @dependency_cached()
+    def B(self):
+        return self.y
+
+    @dependency_cached(dependencies=["A", "B"])
+    def C(self):
+        return self.A() + self.B()
 
 
 def test_raises_typeerror():
@@ -399,7 +417,6 @@ def test_scenarios():
     assert scenario.map(lambda x: x.C()).collect(False) == [2, 6, 12]
 
     def tweak_object(x):
-        print(x.cached_values)
         x.update_cached_value("A", 1, must_contain=False)
         return x
 
@@ -408,3 +425,10 @@ def test_scenarios():
     assert scenario.map(tweak_object).map(lambda x: x.C()).filter(lambda x: x < 5).collect() == [2]
 
     assert [o.A() for o in objects] == [1, 2, 3]
+
+
+def test_prebuilding_graph():
+    c = AutoGraphBuildingObject(1, 2, False)
+    assert c.dependency_graph == {}
+    c = AutoGraphBuildingObject(1, 2, True)
+    assert c.dependency_graph == {"C": set(), "B": set("C"), "A": set("C")}

@@ -218,7 +218,6 @@ pub fn function_only_takes_self(py: Python<'_>, func: &Bound<'_, PyAny>) -> bool
         return false;
     }
 
-    // Make sure the single parameter is actually named "self".
     let Ok(items) = params.call_method0("items") else {
         return false;
     };

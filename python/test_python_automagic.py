@@ -94,7 +94,6 @@ class UseCacheObj(DependencyCacheBase):
 
     @automagically_dependency_cached(use_cache=False)
     def A(self):
-        print("calculating A!")
         return self.x
 
     @automagically_dependency_cached()
@@ -108,7 +107,6 @@ class FunctionCallObj(DependencyCacheBase):
 
     @automagically_dependency_cached()
     def A(self, x):
-        print("calculating A!")
         return x + self.x
 
     @automagically_dependency_cached(track_runtime_dependencies=True)
@@ -117,6 +115,26 @@ class FunctionCallObj(DependencyCacheBase):
         for i in range(2):
             total += self.A(i)
         return total
+
+
+class AutoGraphBuildingObject(DependencyCacheBase):
+    def __init__(self, x, y, build_graph):
+        if build_graph:
+            super().__init__()
+        self.x = x
+        self.y = y
+
+    @automagically_dependency_cached()
+    def A(self):
+        return self.x
+
+    @automagically_dependency_cached()
+    def B(self):
+        return self.y
+
+    @automagically_dependency_cached()
+    def C(self):
+        return self.A() + self.B()
 
 
 def test_raises_typeerror():
@@ -346,3 +364,10 @@ def test_scenarios():
     assert scenario.map(tweak_object).map(lambda x: x.C()).collect() == [2, 5, 10]
 
     assert scenario.map(tweak_object).map(lambda x: x.C()).filter(lambda x: x < 5).collect() == [2]
+
+
+def test_prebuilding_graph():
+    c = AutoGraphBuildingObject(1, 2, False)
+    assert c.dependency_graph == {}
+    c = AutoGraphBuildingObject(1, 2, True)
+    assert c.dependency_graph == {"C": set(), "B": set("C"), "A": set("C")}

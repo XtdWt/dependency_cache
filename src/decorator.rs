@@ -50,16 +50,16 @@ impl DependencyCacheDecorator {
                 slf.clone().into_any().unbind()
             } else {
                 let func = this.func.bind(py);
-                let can_eager_add = function_only_takes_self(py, func)
+                let is_simple_static_dependencies = function_only_takes_self(py, func)
                     && obj.cast::<DependencyCacheBase>().is_ok();
 
-                let remaining: Vec<(isize, Py<PyTuple>)> = if can_eager_add {
+                let remaining: Vec<(isize, Py<PyTuple>)> = if is_simple_static_dependencies {
                     let base = obj.cast::<DependencyCacheBase>().unwrap();
-                    let args = PyTuple::new(py, [obj.clone()])?;
+                    let args = PyTuple::empty(py);
                     let (hash, metadata) = normalise_function_signature_and_hash(
                         py,
                         &this.method_name,
-                        Some(func),
+                        None,
                         &args,
                         None,
                     )?;
@@ -85,7 +85,6 @@ impl DependencyCacheDecorator {
                         .map(|(h, p)| (*h, p.clone_ref(py)))
                         .collect()
                 };
-
                 Py::new(
                     py,
                     DependencyCacheDecorator {

@@ -251,6 +251,35 @@ impl DependencyCacheBase {
         };
     }
 
+    #[pyo3(signature = (*_args, **_kwargs))]
+    fn __init__(
+        slf: &Bound<'_, Self>,
+        _args: &Bound<'_, PyTuple>,
+        _kwargs: Option<&Bound<'_, PyDict>>,
+    ) -> PyResult<()> {
+        let mut visited: HashSet<String> = HashSet::new();
+        let mut decorated: Vec<String> = Vec::new();
+
+        for klass in slf.get_type().mro().iter() {
+            let items = klass.getattr("__dict__")?.call_method0("items")?;
+            for item in items.try_iter()? {
+                let (name, value): (String, Bound<'_, PyAny>) = item?.extract()?;
+                if !visited.insert(name.clone()) {
+                    continue;
+                }
+                if value.is_instance_of::<DependencyCacheDecorator>() {
+                    decorated.push(name);
+                }
+            }
+        }
+
+        for name in decorated {
+            // get __get__
+            let _ = slf.getattr(name.as_str());
+        }
+        Ok(())
+    }
+
     #[pyo3(signature = (method_name, strict=true, **kwargs))]
     pub fn get_cached_value(
         &mut self,
