@@ -30,13 +30,13 @@ class ExampleCalculation(DependencyCacheBase):
 if __name__ == "__main__":
     print("example of passing objects into threads with `parallel=True` for Scenario")
     print("note: due to dependency on python interpreter, parallelism only available for python versions without GIL")
-    print("note: parallelism with ThreadPoolExecutor should also work")
+    print("also note: parallelism with ThreadPoolExecutor should also work")
     print("""
         A
         |
         v
         B""")
-    # arbitrary work
+    # arbitrary work, increase if your cpu is better than mine
     MAX_NUMBER = 200
 
     # use scenario to parallelise our calculation, by passing the created objects into threads
