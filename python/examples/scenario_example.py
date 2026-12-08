@@ -37,7 +37,7 @@ if __name__ == "__main__":
         v
         B""")
     # arbitrary work, increase if your cpu is better than mine
-    MAX_NUMBER = 200
+    MAX_NUMBER = 50
 
     # use scenario to parallelise our calculation, by passing the created objects into threads
     scenario = Scenario([ExampleCalculation(MAX_NUMBER) for _ in range(MAX_NUMBER)] + [ExampleCalculation(1)])
