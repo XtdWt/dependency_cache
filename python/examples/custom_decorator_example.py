@@ -1,6 +1,6 @@
-import re
-import inspect
 import functools
+import inspect
+import re
 
 from dependency_cache import DependencyCacheBase, dependency_cached
 
@@ -8,16 +8,17 @@ from dependency_cache import DependencyCacheBase, dependency_cached
 def custom_decorator(func):
     code = inspect.getsource(func)
     # NOTE: this regex parsing is simply an example and NOT in any way recommended
-    dependencies = re.findall(r'self\.([A-Za-z_]\w*)\(\)', code)
+    dependencies = re.findall(r"self\.([A-Za-z_]\w*)\(\)", code)
+
     @dependency_cached(dependencies=dependencies)
     @functools.wraps(func)
     def wrapper(*call_args, **call_kwargs):
         return func(*call_args, **call_kwargs)
+
     return wrapper
 
 
 class MultipleDecorators(DependencyCacheBase):
-
     @dependency_cached()
     def A(self):
         print("calculating A")
@@ -34,7 +35,7 @@ class MultipleDecorators(DependencyCacheBase):
         return self.A() + self.B()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     print("Wrap the base `dependency_cached` to create custom decorators")
     print("All decorators that are wrapped with dependency_cached will work together")
     obj = MultipleDecorators()
