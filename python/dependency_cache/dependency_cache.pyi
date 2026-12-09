@@ -35,6 +35,16 @@ class Scenario:
 
 @final
 class automagically_dependency_cached:
+    """
+    Decorator to cache a method while generating dependencies with AST analysis
+
+    Attributes:
+        use_cache: flag for if this method should ever cache, defaults to True
+        dependencies: a list of method names that are called by this one,
+            to include arguments, add a tuple of method_name and the dict of arguments by name, defaults to None
+        track_runtime_dependencies: flag for dynamically adding methods when they are called, defaults to False
+        serialisable: flag for if we can load / dump values from this method, defaults to False
+    """
     def __call__(self, /, func: Any) -> Any: ...
     def __new__(
         cls,
@@ -47,6 +57,16 @@ class automagically_dependency_cached:
 
 @final
 class dependency_cached:
+    """
+    Decorator to cache a method while manually declaring the dependencies
+
+    Attributes:
+        use_cache: flag for if this method should ever cache, defaults to True
+        dependencies: a list of method names that are called by this one,
+            to include arguments, add a tuple of method_name and the dict of arguments by name, defaults to None
+        track_runtime_dependencies: flag for dynamically adding methods when they are called, defaults to False
+        serialisable: flag for if we can load / dump values from this method, defaults to False
+    """
     def __call__(self, /, func: Any) -> Any: ...
     def __new__(
         cls,
